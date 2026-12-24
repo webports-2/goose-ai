@@ -59,7 +59,7 @@ export default function ModelSelector({ value, onChange }) {
               <div className="text-sm font-medium text-text-primary">
                 {model.name}
               </div>
-              <div className="text-xs text-text-tertiary">{model.provider}</div>
+              <div className="text-xs text-text-tertiary">{model.desc}</div>
             </button>
           ))}
         </div>
