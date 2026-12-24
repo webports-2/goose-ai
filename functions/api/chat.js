@@ -8,19 +8,25 @@ export async function onRequestPost({ request, env }) {
     return new Response("Bad JSON", { status: 400 });
   }
   const { messages, model } = body ?? {};
-  if (!MODELS.some((m) => m.id === model) || !Array.isArray(messages)) {
+  const selected = MODELS.find((m) => m.id === model);
+  if (!selected || !Array.isArray(messages)) {
     return new Response("Bad request", { status: 400 });
   }
-  // Keep requests small so the free daily allowance lasts longer.
+  // Keep requests small so the allowance or credits last longer.
   const history = messages
     .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content)
     .slice(-10)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
   if (!history.length) return new Response("No messages", { status: 400 });
 
+  // Each provider wants its own request shape.
+  const input =
+    selected.api === "responses" ? { input: history, max_output_tokens: 2048, stream: true }
+    : { messages: history, max_tokens: selected.api === "anthropic" ? 2048 : 1024, stream: true };
+
   let upstream;
   try {
-    upstream = await env.AI.run(model, { messages: history, stream: true, max_tokens: 1024 });
+    upstream = await env.AI.run(model, input);
   } catch (err) {
     console.error(err);
     return sse(`data: ${JSON.stringify({ error: String(err?.message || err) })}\n\n`);
@@ -47,7 +53,7 @@ function normalize() {
       try {
         const e = JSON.parse(data);
         text = e.response ?? e.choices?.[0]?.delta?.content ??
-          (e.type === "response.output_text.delta" ? e.delta : undefined);
+          (e.type === "response.output_text.delta" ? e.delta : e.delta?.text);
       } catch {
         return;
       }
