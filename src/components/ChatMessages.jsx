@@ -4,7 +4,7 @@ import { useRef, useEffect, useState } from "react";
 import MessageBubble from "./MessageBubble";
 import EmptyState from "./EmptyState";
 
-export default function ChatMessages({ messages, isStreaming }) {
+export default function ChatMessages({ messages, isStreaming, onPick }) {
   const containerRef = useRef(null);
   const bottomRef = useRef(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -21,7 +21,7 @@ export default function ChatMessages({ messages, isStreaming }) {
     }
     container.addEventListener("scroll", onScroll);
     return () => container.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [messages.length === 0]);
 
   useEffect(() => {
     if (!userScrolledUp.current) {
@@ -36,22 +36,27 @@ export default function ChatMessages({ messages, isStreaming }) {
   };
 
   if (messages.length === 0) {
-    return <EmptyState />;
+    return <EmptyState onPick={onPick} />;
   }
 
   return (
     <div ref={containerRef} className="flex-1 overflow-y-auto relative">
       <div className="max-w-[768px] mx-auto px-16 max-md:px-3 py-6 space-y-5">
         {messages.map((msg, i) => (
-          <MessageBubble
-            key={msg.id}
-            message={msg}
-            isStreaming={
-              isStreaming &&
-              i === messages.length - 1 &&
-              msg.role === "assistant"
-            }
-          />
+          <div key={msg.id}>
+            <MessageBubble
+              message={msg}
+              isStreaming={isStreaming && i === messages.length - 1 && msg.role === "assistant"}
+            />
+            {msg.role === "assistant" && msg.content && (
+              <button
+                onClick={() => navigator.clipboard.writeText(msg.content)}
+                className="text-xs text-text-tertiary hover:text-text-primary px-1"
+              >
+                Copy
+              </button>
+            )}
+          </div>
         ))}
         <div ref={bottomRef} />
       </div>
