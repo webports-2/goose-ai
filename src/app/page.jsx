@@ -1,9 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
-
-const ChatApp = dynamic(() => import("@/components/ChatApp"), { ssr: false });
+import { useEffect } from "react";
+import { startApp } from "@/lib/app";
+import markup from "./markup";
 
 export default function Home() {
-  return <ChatApp />;
+  useEffect(startApp, []);
+  return <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: markup }} />;
 }
