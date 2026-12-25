@@ -149,13 +149,16 @@ export async function readFile(file) {
   let out;
 
   if (file.type.startsWith("image/") || IMAGE_EXTENSIONS.includes(ext)) {
-    if (file.size > 25 * 1024 * 1024) throw new Error(`${name}: images must be under 25 MB`);
+    if (file.size > 100 * 1024 * 1024) throw new Error(`${name}: images must be under 100 MB`);
     out = [await readImage(file, name)];
   } else if (DOC_EXTENSIONS.includes(ext)) {
     out = [{ kind: "document", name, text: clip(await convertDocument(file, name)) }];
   } else {
-    if (file.size > LIMITS.zipBytes) throw new Error(`${name}: files must be under 50 MB`);
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (file.size > LIMITS.fileBytes) throw new Error(`${name}: files must be under 500 MB`);
+    // Only the start of a plain text file is used, so don't load the rest of a huge one.
+    const whole = ["zip", "jar", "pptx", "gz"].includes(ext);
+    const part = whole ? file : file.slice(0, LIMITS.textChars * 4);
+    const bytes = new Uint8Array(await part.arrayBuffer());
     if (ext === "zip" || ext === "jar") out = await readZip(bytes, name);
     else if (ext === "pptx") out = [{ kind: "document", name, text: clip(readPptx(bytes, name)) }];
     else if (ext === "gz") {
