@@ -1,8 +1,3 @@
-const nextConfig = {
-  output: "export",
-  turbopack: {
-    rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
-  },
-};
+const nextConfig = { output: "export" };
 
 export default nextConfig;
