@@ -396,7 +396,11 @@ document.querySelectorAll(".look").forEach((b) => b.onclick = () => {
   else document.documentElement.classList.toggle("mono", b.dataset.look === "mono");
   looks();
 });
-new MutationObserver(looks).observe(document.documentElement, { attributeFilter: ["class"] });
+new MutationObserver(() => {
+  looks();
+  try { localStorage.setItem("fruitai-look", document.documentElement.className); } catch {}
+}).observe(document.documentElement, { attributeFilter: ["class"] });
+looks(); // tick the saved choices in Settings
 
 // our own attach menu, then the computer's file window
 const menu = el(""); menu.id = "attach-menu"; menu.hidden = true;
