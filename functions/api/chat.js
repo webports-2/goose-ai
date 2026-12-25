@@ -17,7 +17,8 @@ export async function onRequestPost({ request, env }) {
   const { history, hasImages } = buildHistory(messages);
   if (!history.length) return new Response("No messages", { status: 400 });
   // Added here on the server, so the browser can't change or remove it.
-  history.unshift({ role: "system", content: SYSTEM_PROMPT });
+  // Capped so a very long file can't overflow the model.
+  history.unshift({ role: "system", content: SYSTEM_PROMPT.slice(0, 16000) });
 
   // Only the vision model can see images, so it takes over when there are any.
   const target = hasImages ? VISION_MODEL : model;
