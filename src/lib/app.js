@@ -1,6 +1,6 @@
 import { readFile } from "./attachments";
 import { streamChat } from "./stream";
-import { saveFile, loadFile } from "./fileStore";
+import { saveFile, loadFile, deleteFiles } from "./fileStore";
 
 // The script from the Fruit AI design, connected to the real models.
 let started = false;
@@ -176,8 +176,26 @@ function show() {
     const b = document.createElement("button");
     b.className = "item" + (c === current ? " on" : ""); b.textContent = c.title;
     b.onclick = () => { stop(); current = c; show(); if (phone.matches) app.classList.add("closed"); };
-    return b;
+    const row = el("chat-row"), del = document.createElement("button");
+    del.className = "del"; del.setAttribute("aria-label", "Delete chat: " + c.title); del.innerHTML = icon("close");
+    // first tap asks, second tap deletes
+    del.onclick = () => {
+      if (del.classList.contains("sure")) return remove(c);
+      del.classList.add("sure"); del.textContent = "Delete?";
+      setTimeout(() => { del.classList.remove("sure"); del.innerHTML = icon("close"); }, 3000);
+    };
+    row.append(b, del);
+    return row;
   }));
+}
+function remove(chat) {
+  if (chat === current) { stop(); current = null; }
+  chats = chats.filter((c) => c !== chat);
+  // a branched chat can share files, so keep the ones still in use
+  const ids = (c) => c.nodes.flatMap((n) => (n.data.files || []).map((f) => f.id));
+  const used = new Set(chats.flatMap(ids));
+  deleteFiles(ids(chat).filter((id) => !used.has(id)));
+  show();
 }
 function stop() {
   ctl?.abort(); ctl = null; timer = null;
