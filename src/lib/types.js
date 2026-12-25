@@ -16,7 +16,7 @@ export const LIMITS = {
   imageChars: 1_500_000, // one image as a data URL
   textChars: 40_000, // file text per request (about 10k tokens)
   docBytes: 4 * 1024 * 1024,
-  zipBytes: 50 * 1024 * 1024,
+  fileBytes: 500 * 1024 * 1024, // zips and other files read in the browser
 };
 
 // Converted to text by Cloudflare's toMarkdown.
