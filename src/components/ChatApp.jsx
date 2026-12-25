@@ -21,6 +21,7 @@ function ChatPage() {
       <ChatMessages
         messages={activeConversation?.messages || []}
         isStreaming={isStreaming}
+        onPick={sendMessage}
       />
 
       <ChatInput
