@@ -10,6 +10,7 @@ import {
 } from "react";
 import { DEFAULT_MODEL } from "@/lib/types";
 import { streamChat } from "@/lib/stream";
+import { saveFile, loadFile, deleteFiles } from "@/lib/fileStore";
 
 const ChatContext = createContext(null);
 
@@ -28,7 +29,11 @@ function loadConversations() {
 }
 
 function saveConversations(convos) {
-  localStorage.setItem("gooseai-conversations", JSON.stringify(convos));
+  try {
+    localStorage.setItem("gooseai-conversations", JSON.stringify(convos));
+  } catch (err) {
+    console.warn("Could not save chats, browser storage is full", err);
+  }
 }
 
 export function ChatProvider({ children }) {
@@ -55,10 +60,12 @@ export function ChatProvider({ children }) {
 
   const deleteConversation = useCallback(
     (id) => {
+      const gone = conversations.find((c) => c.id === id);
+      deleteFiles(gone?.messages.flatMap((m) => m.attachments?.map((a) => a.id) ?? []) ?? []);
       setConversations((prev) => prev.filter((c) => c.id !== id));
       if (activeId === id) setActiveId(null);
     },
-    [activeId],
+    [activeId, conversations],
   );
 
   const stopStreaming = useCallback(() => {
@@ -67,11 +74,17 @@ export function ChatProvider({ children }) {
   }, []);
 
   const sendMessage = useCallback(
-    async (content) => {
+    async (content, files = []) => {
+      // Chat history keeps only names and previews; the contents go to IndexedDB.
+      await Promise.all(files.map((f) => saveFile(f.id, { text: f.text, dataUrl: f.dataUrl })));
+      const attachments = files.map(({ id, name, kind, thumb, note }) => ({ id, name, kind, thumb, note }));
+      const label = content || files.map((f) => f.name).join(", ");
+
       const userMsg = {
         id: generateId(),
         role: "user",
         content,
+        ...(attachments.length && { attachments }),
         createdAt: Date.now(),
       };
 
@@ -81,7 +94,7 @@ export function ChatProvider({ children }) {
       if (!convoId) {
         const newConvo = {
           id: generateId(),
-          title: content.slice(0, 50) + (content.length > 50 ? "..." : ""),
+          title: label.slice(0, 50) + (label.length > 50 ? "..." : ""),
           messages: [userMsg],
           model,
           createdAt: Date.now(),
@@ -130,10 +143,16 @@ export function ChatProvider({ children }) {
 
       try {
         const targetConvo = updatedConvos.find((c) => c.id === convoId);
-        const apiMessages = targetConvo.messages.map((m) => ({
-          role: m.role,
-          content: m.content,
-        }));
+        // Only the last 10 messages are used by the server, so only load files for those.
+        const apiMessages = await Promise.all(
+          targetConvo.messages.slice(-10).map(async (m) => ({
+            role: m.role,
+            content: m.content,
+            attachments: m.attachments && await Promise.all(
+              m.attachments.map(async (a) => ({ name: a.name, kind: a.kind, ...(await loadFile(a.id)) })),
+            ),
+          })),
+        );
 
         const res = await fetch("/api/chat", {
           method: "POST",
