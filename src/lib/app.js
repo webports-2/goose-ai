@@ -1,3 +1,4 @@
+import { openFile, fileCard, replyFiles } from "./viewer";
 import { readFile } from "./attachments";
 import { streamChat } from "./stream";
 import { saveFile, loadFile, deleteFiles } from "./fileStore";
@@ -198,6 +199,7 @@ function remove(chat) {
   show();
 }
 function stop() {
+  current?.nodes.forEach((n) => { if (n.classList.contains("busy")) n.children[1].children[2].replaceWith(replyFiles(n.children[1].children[1].textContent)); });
   ctl?.abort(); ctl = null; timer = null;
   current?.nodes.forEach((n) => n.classList.remove("busy"));
   document.querySelectorAll(".talking").forEach((x) => { x.classList.remove("talking"); x.morph(0); }); send.innerHTML = UP; send.setAttribute("aria-label", "Send"); refresh(); save();
@@ -220,9 +222,10 @@ async function copy(text, button) {
 function makeMe(text, attached) {
   const me = el("msg me"), say = el("say"), acts = el("acts");
   me.data = { text, files: attached };
-  say.append(...attached.map((f) => chip(f.name)), text);
+  const row = el("reply-files"); row.append(...attached.map(fileCard));
+  say.append(text); say.hidden = !text;
   acts.append(act("pen", "Edit message", () => edit(me)), act("copy", "Copy message", (b) => copy(text, b)));
-  me.append(say, acts);
+  me.append(...(attached.length ? [row] : []), say, acts);
   return me;
 }
 function makeAi(model, text) {
@@ -231,7 +234,7 @@ function makeAi(model, text) {
   by.innerHTML = logo(MODELS[model].logo) + MODELS[model].name;
   orb.classList.add("reply");
   acts.append(act("copy", "Copy reply", (b) => copy(body.textContent.trim(), b)), act("branch", "Branch into a new chat", () => branch(ai)));
-  col.append(by, body, acts);
+  col.append(by, body, replyFiles(text || ""), acts);
   ai.append(orb, col);
   return { ai, orb, body };
 }
@@ -341,7 +344,7 @@ async function addFiles(list) {
         const item = { id: f.id, name: f.name, kind: f.kind };
         files.push(item);
         const c = chip(f.name, true);
-        c.onclick = () => { const i = files.indexOf(item); if (i < 0) return; files.splice(i, 1); c.classList.add("out"); setTimeout(() => c.remove(), 250); refresh(); };
+        c.onclick = (e) => { if (!e.target.closest("svg")) return openFile(item); const i = files.indexOf(item); if (i < 0) return; files.splice(i, 1); c.classList.add("out"); setTimeout(() => c.remove(), 250); refresh(); };
         $("files").append(c);
         refresh();
       }
