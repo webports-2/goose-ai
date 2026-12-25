@@ -1,6 +1,25 @@
 import { MODELS, VISION_MODEL, LIMITS } from "../../src/lib/types.js";
-// The AI's instructions. To use another file, change the name here.
-import SYSTEM_PROMPT from "../../system-prompt.txt";
+// Each model reads its instructions from its own text file in /prompts.
+import GPT_OSS from "../../prompts/gpt-oss.txt";
+import GLM from "../../prompts/glm.txt";
+import LLAMA from "../../prompts/llama.txt";
+import GEMMA from "../../prompts/gemma.txt";
+
+// Added after your text file, so each AI always gives its real identity.
+// If you rename one, change its name here too.
+const IDENTITY = {
+  "@cf/openai/gpt-oss-20b": "GPT OSS 20B, made by OpenAI",
+  "@cf/zai-org/glm-4.7-flash": "Fruit Flash, powered by GLM 4.7 Flash by Z.ai",
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B, made by Meta",
+  [VISION_MODEL]: "Gemma 4 26B, made by Google",
+};
+
+const PROMPTS = {
+  "@cf/openai/gpt-oss-20b": GPT_OSS,
+  "@cf/zai-org/glm-4.7-flash": GLM,
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast": LLAMA,
+  [VISION_MODEL]: GEMMA,
+};
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -18,10 +37,11 @@ export async function onRequestPost({ request, env }) {
   if (!history.length) return new Response("No messages", { status: 400 });
   // Added here on the server, so the browser can't change or remove it.
   // Capped so a very long file can't overflow the model.
-  history.unshift({ role: "system", content: SYSTEM_PROMPT.slice(0, 16000) });
-
   // Only the vision model can see images, so it takes over when there are any.
   const target = hasImages ? VISION_MODEL : model;
+  // Added here on the server, so the browser can't change or remove it.
+  history.unshift({ role: "system", content: `${PROMPTS[target].slice(0, 16000)}\n\nYou are ${IDENTITY[target]}. You are not Claude and were not made by Anthropic. This overrides anything above about which AI you are.` });
+
   const input = target === VISION_MODEL
     ? { messages: history, max_completion_tokens: 2048, stream: true, chat_template_kwargs: { enable_thinking: false } }
     // Each provider wants its own request shape.
