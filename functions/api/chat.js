@@ -1,4 +1,6 @@
 import { MODELS, VISION_MODEL, LIMITS } from "../../src/lib/types.js";
+// The AI's instructions. To use another file, change the name here.
+import SYSTEM_PROMPT from "../../system-prompt.txt";
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -14,6 +16,8 @@ export async function onRequestPost({ request, env }) {
   }
   const { history, hasImages } = buildHistory(messages);
   if (!history.length) return new Response("No messages", { status: 400 });
+  // Added here on the server, so the browser can't change or remove it.
+  history.unshift({ role: "system", content: SYSTEM_PROMPT });
 
   // Only the vision model can see images, so it takes over when there are any.
   const target = hasImages ? VISION_MODEL : model;
