@@ -1,4 +1,4 @@
-import { MODELS } from "../../src/lib/types.js";
+import { MODELS, VISION_MODEL, LIMITS } from "../../src/lib/types.js";
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -12,26 +12,64 @@ export async function onRequestPost({ request, env }) {
   if (!selected || !Array.isArray(messages)) {
     return new Response("Bad request", { status: 400 });
   }
-  // Keep requests small so the allowance or credits last longer.
-  const history = messages
-    .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content)
-    .slice(-10)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
+  const { history, hasImages } = buildHistory(messages);
   if (!history.length) return new Response("No messages", { status: 400 });
 
-  // Each provider wants its own request shape.
-  const input =
-    selected.api === "responses" ? { input: history, max_output_tokens: 2048, stream: true }
+  // Only the vision model can see images, so it takes over when there are any.
+  const target = hasImages ? VISION_MODEL : model;
+  const input = target === VISION_MODEL
+    ? { messages: history, max_completion_tokens: 2048, stream: true, chat_template_kwargs: { enable_thinking: false } }
+    // Each provider wants its own request shape.
+    : selected.api === "responses" ? { input: history, max_output_tokens: 2048, stream: true }
     : { messages: history, max_tokens: selected.api === "anthropic" ? 2048 : 1024, stream: true };
 
   let upstream;
   try {
-    upstream = await env.AI.run(model, input);
+    upstream = await env.AI.run(target, input);
   } catch (err) {
     console.error(err);
     return sse(`data: ${JSON.stringify({ error: String(err?.message || err) })}\n\n`);
   }
   return sse(upstream.pipeThrough(normalize()));
+}
+
+// Keep requests small so the allowance lasts. Newest files get the space first.
+export function buildHistory(messages) {
+  let textLeft = LIMITS.textChars;
+  let imagesLeft = LIMITS.images;
+  let hasImages = false;
+  const history = [];
+  const recent = messages.filter((m) => m?.role === "user" || m?.role === "assistant").slice(-10);
+
+  for (const m of recent.reverse()) {
+    let text = typeof m.content === "string" ? m.content.slice(0, 4000) : "";
+    const images = [];
+    const files = m.role === "user" && Array.isArray(m.attachments) ? m.attachments.slice(0, 16) : [];
+    for (const f of files) {
+      const name = String(f?.name ?? "file").slice(0, 200).replace(/["\r\n<>]/g, "_");
+      if (f?.kind === "image") {
+        const ok = typeof f.dataUrl === "string" && f.dataUrl.length <= LIMITS.imageChars
+          && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f.dataUrl);
+        if (ok && imagesLeft > 0) {
+          imagesLeft--;
+          images.push({ type: "image_url", image_url: { url: f.dataUrl } });
+          text += `\n\n[Image attached: ${name}]`;
+        } else text += `\n\n[Image ${name} not included]`;
+      } else if (typeof f?.text === "string" && textLeft > 0) {
+        const body = f.text.slice(0, textLeft);
+        textLeft -= body.length;
+        text += `\n\n<file name="${name}">\n${body}${body.length < f.text.length ? "\n[cut off]" : ""}\n</file>`;
+      } else text += `\n\n[File ${name} not included]`;
+    }
+    text = text.trim();
+    if (!text) continue;
+    if (images.length) hasImages = true;
+    history.unshift({
+      role: m.role,
+      content: images.length ? [{ type: "text", text }, ...images] : text,
+    });
+  }
+  return { history, hasImages };
 }
 
 function sse(body) {
