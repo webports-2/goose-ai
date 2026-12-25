@@ -1,5 +1,10 @@
 "use client";
 
+import FileChip from "./FileChip";
+
+// Model output is inserted as HTML, so escape it first.
+const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 function renderContent(content) {
   const parts = [];
   const lines = content.split("\n");
@@ -35,7 +40,7 @@ function renderContent(content) {
     }
 
     // inline formatting
-    let formatted = line;
+    let formatted = escapeHtml(line);
     formatted = formatted.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
     formatted = formatted.replace(
       /`(.+?)`/g,
@@ -120,7 +125,14 @@ export default function MessageBubble({ message, isStreaming }) {
       >
         <div className="text-[15px] text-text-primary">
           {isUser ? (
-            <p className="whitespace-pre-wrap leading-7">{message.content}</p>
+            <>
+              {message.attachments && (
+                <div className="flex flex-wrap gap-2 justify-end">
+                  {message.attachments.map((a) => <FileChip key={a.id} file={a} />)}
+                </div>
+              )}
+              {message.content && <p className="whitespace-pre-wrap leading-7">{message.content}</p>}
+            </>
           ) : (
             <div className="space-y-0">
               {renderContent(message.content)}
