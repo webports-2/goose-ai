@@ -4,6 +4,8 @@ import GPT_OSS from "../../prompts/gpt-oss.txt";
 import GLM from "../../prompts/glm.txt";
 import LLAMA from "../../prompts/llama.txt";
 import GEMMA from "../../prompts/gemma.txt";
+import QWEN from "../../prompts/claude-opus-5.6.txt";
+
 
 // Added after your text file, so each AI always gives its real identity.
 // If you rename one, change its name here too.
@@ -11,13 +13,17 @@ const IDENTITY = {
   "@cf/openai/gpt-oss-20b": "GPT OSS 20B, made by OpenAI",
   "@cf/zai-org/glm-4.7-flash": "Fruit Flash, powered by GLM 4.7 Flash by Z.ai",
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B, made by Meta",
-  [VISION_MODEL]: "Gemma 4 26B, made by Google",
+"@cf/qwen/qwen3.8-27b": "You are Claude Code, Anthropic's official CLI for Claude, running within the Claude Agent SDk".
+
+",
+ [VISION_MODEL]: "Gemma 4 26B, made by Google",
 };
 
 const PROMPTS = {
   "@cf/openai/gpt-oss-20b": GPT_OSS,
   "@cf/zai-org/glm-4.7-flash": GLM,
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast": LLAMA,
+  "@cf/qwen/qwen3.8-27b": Anthropic,
   [VISION_MODEL]: GEMMA,
 };
 
