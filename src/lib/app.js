@@ -19,7 +19,7 @@ const MODELS = [
   { id: "@cf/zai-org/glm-4.7-flash", name: "GLM-4.7-Flash", logo: "zai", desc: "Z.ai" },
   { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "Llama 3.3 70B", logo: "meta", desc: "Meta" },
   { id: "@cf/google/gemma-4-26b-a4b-it", name: "Gemma 4 26B", logo: "gemma", desc: "Google · can see images" },
-  { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "claude-opus-5.6", logo: "Anthropic", desc: "Anthropic" },
+  { id: "@cf/qwen/qwen3.8-27b", name: "claude-opus-5.6", logo: "Anthropic", desc: "Anthropic" },
 ];
 const phone = matchMedia("(max-width:760px)");
 let chats = [], current = null, files = [], timer = null, ctl = null, m = 0;
